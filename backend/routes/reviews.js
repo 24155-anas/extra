@@ -5,15 +5,14 @@ const ctrl = require('../controllers/reviews');
 
 const router = express.Router();
 
-// Public routes
-// NOTE: static paths (/vehicle-stats, /driver-earnings) MUST be before /:id
+// small note: static paths (/vehicle-stats, /driver-earnings) must be before /:id
 // to prevent Express treating those strings as a dynamic :id param
 router.get('/', ctrl.listReviews);
 router.get('/vehicle-stats', ctrl.getVehicleStats);
 router.get('/driver-earnings', authenticate, authorize('admin'), ctrl.getDriverEarnings);
 router.get('/:id', ctrl.getReview);
 
-// Authenticated routes
+
 router.post('/', authenticate, authorize('customer'), ctrl.createReview);
 router.delete('/:id', authenticate, ctrl.deleteReview);
 

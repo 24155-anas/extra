@@ -5,7 +5,7 @@ const ctrl = require('../controllers/users');
 
 const router = express.Router();
 
-// All routes require authentication + admin role
+//all routes me authentication hogi
 router.use(authenticate);
 
 router.get('/', authorize('admin'), ctrl.listUsers);

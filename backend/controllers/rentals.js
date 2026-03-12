@@ -1,8 +1,6 @@
 const { query, getClient } = require('../config/database');
 
-// ─────────────────────────────────────────────
-// GET /api/v1/rentals/active   (admin — DB view)
-// ─────────────────────────────────────────────
+// GET /api/v1/rentals/active (admin DB view)
 const getActiveRentals = async (_req, res, next) => {
     try {
         const result = await query('SELECT * FROM vw_active_rentals');
@@ -12,21 +10,17 @@ const getActiveRentals = async (_req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// GET /api/v1/rentals   (customer: own, admin: all)
-// ─────────────────────────────────────────────
+// GET /api/v1/rentals (customer: own, admin: all)
 const listRentals = async (req, res, next) => {
     try {
         const { status, page = 1, limit = 20 } = req.query;
         const offset = (page - 1) * limit;
         const isAdmin = req.user.roles.includes('admin');
 
-        let sql = `
-      SELECT rb.*, u.full_name AS customer_name, v.model AS vehicle_model, v.licence_plate
-      FROM rental_bookings rb
-      JOIN users u    ON rb.customer_id = u.user_id
-      JOIN vehicles v ON rb.vehicle_id  = v.vehicle_id
-    `;
+        let sql = `SELECT rb.*, u.full_name AS customer_name, v.model AS vehicle_model, v.licence_plate
+            FROM rental_bookings rb
+            JOIN users u    ON rb.customer_id = u.user_id
+            JOIN vehicles v ON rb.vehicle_id  = v.vehicle_id`;
         const conditions = [];
         const params = [];
 
@@ -53,17 +47,15 @@ const listRentals = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
 // GET /api/v1/rentals/:id
-// ─────────────────────────────────────────────
 const getRental = async (req, res, next) => {
     try {
         const result = await query(
             `SELECT rb.*, u.full_name AS customer_name, v.model AS vehicle_model
-       FROM rental_bookings rb
-       JOIN users u    ON rb.customer_id = u.user_id
-       JOIN vehicles v ON rb.vehicle_id  = v.vehicle_id
-       WHERE rb.rental_id = $1`,
+            FROM rental_bookings rb
+            JOIN users u    ON rb.customer_id = u.user_id
+            JOIN vehicles v ON rb.vehicle_id  = v.vehicle_id
+            WHERE rb.rental_id = $1`,
             [req.params.id]
         );
 
@@ -82,9 +74,9 @@ const getRental = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// POST /api/v1/rentals   (customer — TRANSACTION)
-// ─────────────────────────────────────────────
+
+
+// POST /api/v1/rentals (customer : TRANSACTION)
 const createRental = async (req, res, next) => {
     const client = await getClient();
     try {
@@ -96,7 +88,7 @@ const createRental = async (req, res, next) => {
 
         await client.query('BEGIN');
 
-        // 1. Lock and check vehicle availability
+        //locking and checking vehicle availability
         const vehicleResult = await client.query(
             'SELECT * FROM vehicles WHERE vehicle_id = $1 FOR UPDATE',
             [vehicle_id]
@@ -113,12 +105,12 @@ const createRental = async (req, res, next) => {
             return res.status(409).json({ error: 'Vehicle is not available for rental.' });
         }
 
-        // 2. Check for overlapping active rentals
+        //checking if vehicle is already rented during thw time
         const overlapResult = await client.query(
             `SELECT 1 FROM rental_bookings
-       WHERE vehicle_id = $1
-         AND status IN ('pending', 'active')
-         AND start_date <= $3 AND end_date >= $2`,
+            WHERE vehicle_id = $1
+            AND status IN ('pending', 'active')
+            AND start_date <= $3 AND end_date >= $2`,
             [vehicle_id, start_date, end_date]
         );
 
@@ -127,27 +119,27 @@ const createRental = async (req, res, next) => {
             return res.status(409).json({ error: 'Vehicle is already booked for the selected dates.' });
         }
 
-        // 3. Calculate total amount (hourly_rate * 24h * days)
+        //total amount
         const days = Math.max(1, Math.ceil(
             (new Date(end_date) - new Date(start_date)) / (1000 * 60 * 60 * 24)
         ));
         const totalAmount = days * 24 * parseFloat(vehicle.hourly_rate);
 
-        // 4. Insert rental booking
+        //inserting
         const rentalResult = await client.query(
             `INSERT INTO rental_bookings (customer_id, vehicle_id, start_date, end_date, total_amount, status)
-       VALUES ($1, $2, $3, $4, $5, 'pending')
-       RETURNING *`,
+            VALUES ($1, $2, $3, $4, $5, 'pending')
+            RETURNING *`,
             [req.user.userId, vehicle_id, start_date, end_date, totalAmount]
         );
         const rental = rentalResult.rows[0];
 
-        // 5. Create payment record
+        //creating record in payment table
         const method = payment_method || 'card';
         const paymentResult = await client.query(
             `INSERT INTO rental_payments (user_id, rental_id, amount, payment_method, payment_status)
-       VALUES ($1, $2, $3, $4, 'pending')
-       RETURNING *`,
+            VALUES ($1, $2, $3, $4, 'pending')
+            RETURNING *`,
             [req.user.userId, rental.rental_id, totalAmount, method]
         );
 
@@ -170,9 +162,8 @@ const createRental = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// PUT /api/v1/rentals/:id/status   (admin)
-// ─────────────────────────────────────────────
+
+// PUT /api/v1/rentals/:id/status (admin)
 const updateRentalStatus = async (req, res, next) => {
     try {
         const { status } = req.body;
@@ -196,9 +187,7 @@ const updateRentalStatus = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// DELETE /api/v1/rentals/:id   (customer cancel own OR admin)
-// ─────────────────────────────────────────────
+// DELETE /api/v1/rentals/:id (customer cancel own OR admin
 const cancelRental = async (req, res, next) => {
     try {
         const rental = await query('SELECT * FROM rental_bookings WHERE rental_id = $1', [req.params.id]);

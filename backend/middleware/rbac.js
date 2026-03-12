@@ -1,10 +1,6 @@
-/**
- * Role-Based Access Control middleware.
- * Usage:  router.get('/admin-only', authenticate, authorize('admin'), handler)
- *
- * @param  {...string} allowedRoles  One or more role names (customer, driver, admin)
- * @returns Express middleware
- */
+
+//after autherntiaction, check wether you are allowed to do etc...
+
 const authorize = (...allowedRoles) => {
     return (req, res, next) => {
         if (!req.user || !req.user.roles) {

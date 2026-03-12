@@ -7,13 +7,13 @@ const router = express.Router();
 
 router.use(authenticate);
 
-// Carpool offers
+//carpool offers
 router.get('/offers', ctrl.listOffers);
 router.get('/offers/:id', ctrl.getOffer);
 router.post('/offers', authorize('driver'), ctrl.createOffer);
 router.put('/offers/:id', authorize('driver'), ctrl.updateOffer);
 
-// Carpool bookings
+//carpool bookings
 router.get('/bookings', ctrl.listBookings);
 router.post('/bookings', authorize('customer'), ctrl.bookCarpool);
 router.put('/bookings/:id/cancel', ctrl.cancelCarpoolBooking);

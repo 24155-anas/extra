@@ -1,8 +1,6 @@
 const { query } = require('../config/database');
 
-// ─────────────────────────────────────────────
-// GET /api/v1/vehicles   (public)
-// ─────────────────────────────────────────────
+// GET /api/v1/vehicles (public)
 const listVehicles = async (req, res, next) => {
     try {
         const { vehicle_type, is_available, page = 1, limit = 20 } = req.query;
@@ -35,9 +33,7 @@ const listVehicles = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
 // GET /api/v1/vehicles/:id   (public)
-// ─────────────────────────────────────────────
 const getVehicle = async (req, res, next) => {
     try {
         const result = await query('SELECT * FROM vehicles WHERE vehicle_id = $1', [req.params.id]);
@@ -50,9 +46,7 @@ const getVehicle = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
 // GET /api/v1/vehicles/:id/reviews   (public)
-// ─────────────────────────────────────────────
 const getVehicleReviews = async (req, res, next) => {
     try {
         const stats = await query(
@@ -61,11 +55,11 @@ const getVehicleReviews = async (req, res, next) => {
         );
         const reviews = await query(
             `SELECT r.review_id, r.rating, r.comment, r.booking_type, r.created_at,
-              u.full_name AS reviewer_name
-       FROM reviews r
-       JOIN users u ON r.reviewer_id = u.user_id
-       WHERE r.vehicle_id = $1
-       ORDER BY r.created_at DESC`,
+            u.full_name AS reviewer_name
+            FROM reviews r
+            JOIN users u ON r.reviewer_id = u.user_id
+            WHERE r.vehicle_id = $1
+            ORDER BY r.created_at DESC`,
             [req.params.id]
         );
 
@@ -78,9 +72,7 @@ const getVehicleReviews = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// POST /api/v1/vehicles   (admin only)
-// ─────────────────────────────────────────────
+// POST /api/v1/vehicles (admin only)
 const createVehicle = async (req, res, next) => {
     try {
         const { licence_plate, model, seats, hourly_rate, vehicle_type } = req.body;
@@ -91,8 +83,8 @@ const createVehicle = async (req, res, next) => {
 
         const result = await query(
             `INSERT INTO vehicles (licence_plate, model, seats, hourly_rate, vehicle_type)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING *`,
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING *`,
             [licence_plate, model, seats, hourly_rate, vehicle_type]
         );
 
@@ -108,22 +100,20 @@ const createVehicle = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// PUT /api/v1/vehicles/:id   (admin only)
-// ─────────────────────────────────────────────
+// PUT /api/v1/vehicles/:id (admin only)
 const updateVehicle = async (req, res, next) => {
     try {
         const { model, seats, hourly_rate, is_available, vehicle_type } = req.body;
 
         const result = await query(
             `UPDATE vehicles
-       SET model        = COALESCE($1, model),
-           seats        = COALESCE($2, seats),
-           hourly_rate  = COALESCE($3, hourly_rate),
-           is_available = COALESCE($4, is_available),
-           vehicle_type = COALESCE($5, vehicle_type)
-       WHERE vehicle_id = $6
-       RETURNING *`,
+            SET model = COALESCE($1, model),
+            seats = COALESCE($2, seats),
+            hourly_rate = COALESCE($3, hourly_rate),
+            is_available = COALESCE($4, is_available),
+            vehicle_type = COALESCE($5, vehicle_type)
+            WHERE vehicle_id = $6
+            RETURNING *`,
             [model, seats, hourly_rate, is_available, vehicle_type, req.params.id]
         );
 
@@ -137,9 +127,7 @@ const updateVehicle = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// DELETE /api/v1/vehicles/:id   (admin only)
-// ─────────────────────────────────────────────
+// DELETE /api/v1/vehicles/:id (admin only)
 const deleteVehicle = async (req, res, next) => {
     try {
         const result = await query(
@@ -153,7 +141,8 @@ const deleteVehicle = async (req, res, next) => {
 
         res.json({ message: 'Vehicle deleted', vehicle: result.rows[0] });
     } catch (err) {
-        // The DB trigger trg_check_vehicle_before_delete raises an exception
+        //db ka trigger
+        //trg_check_vehicle_before_delete raises an exception
         if (err.message && err.message.includes('Cannot delete vehicle')) {
             return res.status(409).json({ error: err.message });
         }

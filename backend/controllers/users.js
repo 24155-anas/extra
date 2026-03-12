@@ -1,21 +1,18 @@
 const { query } = require('../config/database');
 
-// ─────────────────────────────────────────────
-// GET /api/v1/users   (admin only)
-// ─────────────────────────────────────────────
+// GET /api/v1/users  (admin only)
 const listUsers = async (req, res, next) => {
     try {
         const { page = 1, limit = 20, role, is_active } = req.query;
         const offset = (page - 1) * limit;
 
         let sql = `
-      SELECT u.user_id, u.email, u.phone, u.full_name, u.profile_pic,
-             u.created_at, u.is_active,
-             ARRAY_AGG(r.role_name) AS roles
-      FROM users u
-      JOIN user_roles ur ON u.user_id = ur.user_id
-      JOIN roles r       ON ur.role_id = r.role_id
-    `;
+            SELECT u.user_id, u.email, u.phone, u.full_name, u.profile_pic,
+            u.created_at, u.is_active,
+            ARRAY_AGG(r.role_name) AS roles
+            FROM users u
+            JOIN user_roles ur ON u.user_id = ur.user_id
+            JOIN roles r ON ur.role_id = r.role_id`;
         const conditions = [];
         const params = [];
 
@@ -69,20 +66,21 @@ const listUsers = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// GET /api/v1/users/:id   (admin only)
-// ─────────────────────────────────────────────
+
+
+
+// GET /api/v1/users/:id (admin only)
 const getUser = async (req, res, next) => {
     try {
         const result = await query(
             `SELECT u.user_id, u.email, u.phone, u.full_name, u.profile_pic,
-              u.created_at, u.is_active,
-              ARRAY_AGG(r.role_name) AS roles
-       FROM users u
-       JOIN user_roles ur ON u.user_id = ur.user_id
-       JOIN roles r       ON ur.role_id = r.role_id
-       WHERE u.user_id = $1
-       GROUP BY u.user_id`,
+            u.created_at, u.is_active,
+            ARRAY_AGG(r.role_name) AS roles
+            FROM users u
+            JOIN user_roles ur ON u.user_id = ur.user_id
+            JOIN roles r       ON ur.role_id = r.role_id
+            WHERE u.user_id = $1
+            GROUP BY u.user_id`,
             [req.params.id]
         );
 
@@ -96,20 +94,18 @@ const getUser = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// PUT /api/v1/users/:id   (admin only)
-// ─────────────────────────────────────────────
+// PUT /api/v1/users/:id (admin only)
 const updateUser = async (req, res, next) => {
     try {
         const { full_name, phone, is_active } = req.body;
 
         const result = await query(
             `UPDATE users
-       SET full_name = COALESCE($1, full_name),
-           phone     = COALESCE($2, phone),
-           is_active = COALESCE($3, is_active)
-       WHERE user_id = $4
-       RETURNING user_id, email, phone, full_name, is_active`,
+            SET full_name = COALESCE($1, full_name),
+            phone = COALESCE($2, phone),
+            is_active = COALESCE($3, is_active)
+            WHERE user_id = $4
+            RETURNING user_id, email, phone, full_name, is_active`,
             [full_name, phone, is_active, req.params.id]
         );
 
@@ -126,9 +122,7 @@ const updateUser = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// PUT /api/v1/users/:id/role   (admin only)
-// ─────────────────────────────────────────────
+// PUT /api/v1/users/:id/role (admin only)
 const assignRole = async (req, res, next) => {
     try {
         const { role_name } = req.body;
@@ -138,8 +132,8 @@ const assignRole = async (req, res, next) => {
 
         await query(
             `INSERT INTO user_roles (user_id, role_id)
-       VALUES ($1, (SELECT role_id FROM roles WHERE role_name = $2))
-       ON CONFLICT (user_id, role_id) DO NOTHING`,
+            VALUES ($1, (SELECT role_id FROM roles WHERE role_name = $2))
+            ON CONFLICT (user_id, role_id) DO NOTHING`,
             [req.params.id, role_name]
         );
 
@@ -149,17 +143,15 @@ const assignRole = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// DELETE /api/v1/users/:id/role   (admin only)
-// ─────────────────────────────────────────────
+// DELETE /api/v1/users/:id/role (admin only)
 const removeRole = async (req, res, next) => {
     try {
         const { role_name } = req.body;
 
         const result = await query(
             `DELETE FROM user_roles
-       WHERE user_id = $1
-         AND role_id = (SELECT role_id FROM roles WHERE role_name = $2)`,
+            WHERE user_id = $1
+            AND role_id = (SELECT role_id FROM roles WHERE role_name = $2)`,
             [req.params.id, role_name]
         );
 
@@ -173,9 +165,7 @@ const removeRole = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// DELETE /api/v1/users/:id   (admin only — soft delete)
-// ─────────────────────────────────────────────
+// DELETE /api/v1/users/:id (admin only : soft delete)
 const deactivateUser = async (req, res, next) => {
     try {
         const result = await query(

@@ -1,16 +1,17 @@
 require('dotenv').config();
 
+//imprt express app
 const app = require('./app');
 const { testConnection } = require('./config/database');
 
 const PORT = process.env.PORT || 3000;
 
 (async () => {
-    // Verify database is reachable before accepting traffic
+    //verifying if database is available and running
     await testConnection();
 
     app.listen(PORT, () => {
-        console.log(`🚀 RideShare API running on  http://localhost:${PORT}`);
-        console.log(`📄 Swagger docs at           http://localhost:${PORT}/api-docs`);
+        console.log(`API running on  http://localhost:${PORT}`);
+        console.log(`Swagger docs at http://localhost:${PORT}/api-docs`);
     });
 })();

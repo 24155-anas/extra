@@ -7,7 +7,6 @@ const router = express.Router();
 
 router.use(authenticate);
 
-// NOTE: /active must be before /:id — otherwise Express treats 'active' as a dynamic :id param
 router.get('/active', authorize('admin'), ctrl.getActiveRentals);
 router.get('/', ctrl.listRentals);
 router.get('/:id', ctrl.getRental);

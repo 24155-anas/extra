@@ -1,9 +1,8 @@
 const { query, getClient } = require('../config/database');
 
-// ─────────────────────────────────────────────
 // GET /api/v1/rides
 // (customer: own rides, driver: own drives, admin: all)
-// ─────────────────────────────────────────────
+
 const listRides = async (req, res, next) => {
     try {
         const { status, page = 1, limit = 20 } = req.query;
@@ -11,16 +10,15 @@ const listRides = async (req, res, next) => {
         const isAdmin = req.user.roles.includes('admin');
         const isDriver = req.user.roles.includes('driver');
 
-        let sql = `
-      SELECT rb.*,
-             c.full_name AS customer_name,
-             d.full_name AS driver_name,
-             v.model AS vehicle_model, v.licence_plate
-      FROM ride_bookings rb
-      JOIN users c    ON rb.customer_id = c.user_id
-      JOIN users d    ON rb.driver_id   = d.user_id
-      JOIN vehicles v ON rb.vehicle_id  = v.vehicle_id
-    `;
+        let sql = `SELECT rb.*,
+            c.full_name AS customer_name,
+            d.full_name AS driver_name,
+            v.model AS vehicle_model, v.licence_plate
+            FROM ride_bookings rb
+            JOIN users c ON rb.customer_id = c.user_id
+            JOIN users d ON rb.driver_id = d.user_id
+            JOIN vehicles v ON rb.vehicle_id = v.vehicle_id`;
+
         const conditions = [];
         const params = [];
 
@@ -52,21 +50,20 @@ const listRides = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
 // GET /api/v1/rides/:id
-// ─────────────────────────────────────────────
+
 const getRide = async (req, res, next) => {
     try {
         const result = await query(
             `SELECT rb.*,
-              c.full_name AS customer_name,
-              d.full_name AS driver_name,
-              v.model AS vehicle_model
-       FROM ride_bookings rb
-       JOIN users c    ON rb.customer_id = c.user_id
-       JOIN users d    ON rb.driver_id   = d.user_id
-       JOIN vehicles v ON rb.vehicle_id  = v.vehicle_id
-       WHERE rb.ride_id = $1`,
+            c.full_name AS customer_name,
+            d.full_name AS driver_name,
+            v.model AS vehicle_model
+            FROM ride_bookings rb
+            JOIN users c ON rb.customer_id = c.user_id
+            JOIN users d ON rb.driver_id = d.user_id
+            JOIN vehicles v ON rb.vehicle_id = v.vehicle_id
+            WHERE rb.ride_id = $1`,
             [req.params.id]
         );
 
@@ -86,9 +83,7 @@ const getRide = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// POST /api/v1/rides   (customer — TRANSACTION)
-// ─────────────────────────────────────────────
+// POST /api/v1/rides  (customer : transaction)
 const bookRide = async (req, res, next) => {
     const client = await getClient();
     try {
@@ -105,8 +100,8 @@ const bookRide = async (req, res, next) => {
         // 1. Verify the driver has 'driver' role
         const driverCheck = await client.query(
             `SELECT 1 FROM user_roles ur
-       JOIN roles r ON ur.role_id = r.role_id
-       WHERE ur.user_id = $1 AND r.role_name = 'driver'`,
+            JOIN roles r ON ur.role_id = r.role_id
+            WHERE ur.user_id = $1 AND r.role_name = 'driver'`,
             [driver_id]
         );
         if (driverCheck.rows.length === 0) {
@@ -114,7 +109,7 @@ const bookRide = async (req, res, next) => {
             return res.status(400).json({ error: 'Specified driver_id is not a registered driver.' });
         }
 
-        // 2. Lock and verify vehicle availability
+        //lock and verify vehicle availability
         const vehicleResult = await client.query(
             'SELECT * FROM vehicles WHERE vehicle_id = $1 FOR UPDATE',
             [vehicle_id]
@@ -128,22 +123,22 @@ const bookRide = async (req, res, next) => {
             return res.status(409).json({ error: 'Vehicle is currently unavailable.' });
         }
 
-        // 3. Create ride booking
+        //creating ride booking
         const rideResult = await client.query(
             `INSERT INTO ride_bookings
-         (customer_id, driver_id, vehicle_id, pickup_location, dropoff_location, fare, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'active')
-       RETURNING *`,
+            (customer_id, driver_id, vehicle_id, pickup_location, dropoff_location, fare, status)
+            VALUES ($1, $2, $3, $4, $5, $6, 'active')
+            RETURNING *`,
             [req.user.userId, driver_id, vehicle_id, pickup_location, dropoff_location, fare]
         );
         const ride = rideResult.rows[0];
 
-        // 4. Create payment record
+        //creating payment record
         const method = payment_method || 'cash';
         const paymentResult = await client.query(
             `INSERT INTO ride_payments (user_id, ride_id, amount, payment_method, payment_status)
-       VALUES ($1, $2, $3, $4, 'pending')
-       RETURNING *`,
+            VALUES ($1, $2, $3, $4, 'pending')
+            RETURNING *`,
             [req.user.userId, ride.ride_id, fare, method]
         );
 
@@ -163,16 +158,15 @@ const bookRide = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// PUT /api/v1/rides/:id/complete   (driver)
-// ─────────────────────────────────────────────
+
+// PUT /api/v1/rides/:id/complete (driver)
 const completeRide = async (req, res, next) => {
     try {
         const result = await query(
             `UPDATE ride_bookings
-       SET status = 'completed', dropoff_time = NOW()
-       WHERE ride_id = $1 AND driver_id = $2 AND status = 'active'
-       RETURNING *`,
+            SET status = 'completed', dropoff_time = NOW()
+            WHERE ride_id = $1 AND driver_id = $2 AND status = 'active'
+            RETURNING *`,
             [req.params.id, req.user.userId]
         );
 
@@ -186,9 +180,7 @@ const completeRide = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// PUT /api/v1/rides/:id/cancel   (customer or admin)
-// ─────────────────────────────────────────────
+// PUT /api/v1/rides/:id/cancel (customer or admin)
 const cancelRide = async (req, res, next) => {
     try {
         const ride = await query('SELECT * FROM ride_bookings WHERE ride_id = $1', [req.params.id]);
@@ -196,7 +188,8 @@ const cancelRide = async (req, res, next) => {
 
         const isOwner = ride.rows[0].customer_id === req.user.userId;
         const isAdmin = req.user.roles.includes('admin');
-        if (!isOwner && !isAdmin) return res.status(403).json({ error: 'Access denied.' });
+        if (!isOwner && !isAdmin) 
+            return res.status(403).json({ error: 'Access denied.' });
 
         if (ride.rows[0].status === 'completed') {
             return res.status(400).json({ error: 'Cannot cancel a completed ride.' });

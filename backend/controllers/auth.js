@@ -2,9 +2,11 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { query, getClient } = require('../config/database');
 
-// ─────────────────────────────────────────────
+
 // POST /api/v1/auth/register
-// ─────────────────────────────────────────────
+// creating a new account
+
+
 const register = async (req, res, next) => {
     const client = await getClient();
     try {
@@ -23,20 +25,21 @@ const register = async (req, res, next) => {
 
         const userResult = await client.query(
             `INSERT INTO users (email, password_hash, phone, full_name)
-       VALUES ($1, $2, $3, $4)
-       RETURNING user_id, email, full_name, created_at`,
+            VALUES ($1, $2, $3, $4)
+            RETURNING user_id, email, full_name, created_at`,
             [email, passwordHash, phone, full_name]
         );
         const newUser = userResult.rows[0];
 
         await client.query(
             `INSERT INTO user_roles (user_id, role_id)
-       VALUES ($1, (SELECT role_id FROM roles WHERE role_name = $2))`,
+            VALUES ($1, (SELECT role_id FROM roles WHERE role_name = $2))`,
             [newUser.user_id, selectedRole]
         );
 
         await client.query('COMMIT');
 
+        //creating jwt token
         const token = jwt.sign(
             { userId: newUser.user_id, email: newUser.email },
             process.env.JWT_SECRET,
@@ -65,9 +68,8 @@ const register = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
+
 // POST /api/v1/auth/login
-// ─────────────────────────────────────────────
 const login = async (req, res, next) => {
     try {
         const { email, password } = req.body;
@@ -78,12 +80,13 @@ const login = async (req, res, next) => {
 
         const result = await query(
             `SELECT u.user_id, u.email, u.password_hash, u.full_name, u.is_active,
-              ARRAY_AGG(r.role_name) AS roles
-       FROM users u
-       JOIN user_roles ur ON u.user_id = ur.user_id
-       JOIN roles r       ON ur.role_id = r.role_id
-       WHERE u.email = $1
-       GROUP BY u.user_id`,
+            ARRAY_AGG(r.role_name) AS roles
+            FROM users u
+            
+            JOIN user_roles ur ON u.user_id = ur.user_id
+            JOIN roles r ON ur.role_id = r.role_id
+            WHERE u.email = $1
+            GROUP BY u.user_id`,
             [email]
         );
 
@@ -103,6 +106,7 @@ const login = async (req, res, next) => {
 
         const token = jwt.sign(
             { userId: user.user_id, email: user.email },
+            //same secret when checked in middlewere/auth.js
             process.env.JWT_SECRET,
             { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
         );
@@ -122,20 +126,20 @@ const login = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
-// GET /api/v1/auth/profile   (protected)
-// ─────────────────────────────────────────────
+// GET /api/v1/auth/profile (protected, first its authenticated)
+
 const getProfile = async (req, res, next) => {
     try {
         const result = await query(
             `SELECT u.user_id, u.email, u.phone, u.full_name, u.profile_pic,
-              u.created_at, u.is_active,
-              ARRAY_AGG(r.role_name) AS roles
-       FROM users u
-       JOIN user_roles ur ON u.user_id = ur.user_id
-       JOIN roles r       ON ur.role_id = r.role_id
-       WHERE u.user_id = $1
-       GROUP BY u.user_id`,
+            u.created_at, u.is_active,
+            ARRAY_AGG(r.role_name) AS roles
+            FROM users u
+            
+            JOIN user_roles ur ON u.user_id = ur.user_id
+            JOIN roles r ON ur.role_id = r.role_id
+            WHERE u.user_id = $1
+            GROUP BY u.user_id`,
             [req.user.userId]
         );
 
@@ -145,20 +149,19 @@ const getProfile = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
 // PUT /api/v1/auth/profile   (protected)
-// ─────────────────────────────────────────────
 const updateProfile = async (req, res, next) => {
     try {
         const { full_name, phone, profile_pic } = req.body;
 
         const result = await query(
             `UPDATE users
-       SET full_name   = COALESCE($1, full_name),
-           phone       = COALESCE($2, phone),
-           profile_pic = COALESCE($3, profile_pic)
-       WHERE user_id = $4
-       RETURNING user_id, email, phone, full_name, profile_pic`,
+            SET full_name   = COALESCE($1, full_name),
+            phone = COALESCE($2, phone),
+            profile_pic = COALESCE($3, profile_pic)
+            
+            WHERE user_id = $4
+            RETURNING user_id, email, phone, full_name, profile_pic`,
             [full_name, phone, profile_pic, req.user.userId]
         );
 
@@ -171,9 +174,8 @@ const updateProfile = async (req, res, next) => {
     }
 };
 
-// ─────────────────────────────────────────────
 // PUT /api/v1/auth/change-password   (protected)
-// ─────────────────────────────────────────────
+
 const changePassword = async (req, res, next) => {
     try {
         const { current_password, new_password } = req.body;
